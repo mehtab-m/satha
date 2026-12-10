@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "Satha",
+    "slug": "satha",
+    "scheme": "satha",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Satha uses your location to find tow trucks near you and to share your pickup point with the driver."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#15181C",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Satha uses your location to find tow trucks near you and to share your pickup point with the driver."
+        }
+      ]
+    ]
+  }
+}

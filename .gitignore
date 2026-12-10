@@ -1,0 +1,18 @@
+# dependencies
+node_modules/
+
+# backend data: accounts, sessions and trips of whoever runs the server
+backend/data/
+
+# local environment and secrets
+.env
+.env.*
+!.env.example
+
+# tool-local settings
+.claude/settings.local.json
+
+# logs and OS files
+*.log
+.DS_Store
+Thumbs.db
