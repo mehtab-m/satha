@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Lang } from './types';
+import { api, isHosted } from './api';
 
 // English is the primary language, Arabic (Gulf register) the secondary one.
 const en = {
@@ -26,6 +27,7 @@ const en = {
   serverHint: 'The computer running the backend. Phones must be on the same Wi-Fi.',
   serverOk: 'Connected to the server',
   serverBad: 'No answer from this address',
+  serverWaking: 'Waking up the server. This can take up to a minute.',
   testConnection: 'Test connection',
   autoDetect: 'Use detected address',
 
@@ -47,6 +49,7 @@ const en = {
   noAccount: 'New here? Create an account',
 
   err_network: 'Cannot reach the Satha server. Check that the backend is running and this device is on the same Wi-Fi.',
+  err_network_hosted: 'Cannot reach Satha right now. Check your internet connection and try again.',
   err_bad_name: 'Enter your full name.',
   err_bad_phone: 'Enter a valid mobile number.',
   err_bad_password: 'Password needs at least 4 characters.',
@@ -211,6 +214,7 @@ const ar: Dict = {
   serverHint: 'الكمبيوتر الذي يشغّل الخادم. يجب أن تكون الهواتف على نفس شبكة الواي فاي.',
   serverOk: 'تم الاتصال بالخادم',
   serverBad: 'لا يوجد رد من هذا العنوان',
+  serverWaking: 'جاري تشغيل الخادم. قد يستغرق ذلك دقيقة.',
   testConnection: 'اختبار الاتصال',
   autoDetect: 'استخدم العنوان المكتشف',
 
@@ -232,6 +236,7 @@ const ar: Dict = {
   noAccount: 'جديد؟ أنشئ حساباً',
 
   err_network: 'تعذّر الوصول إلى خادم سطحة. تأكد أن الخادم يعمل وأن الجهاز على نفس شبكة الواي فاي.',
+  err_network_hosted: 'تعذّر الوصول إلى سطحة الآن. تأكد من اتصال الإنترنت وحاول مرة أخرى.',
   err_bad_name: 'اكتب اسمك الكامل.',
   err_bad_phone: 'اكتب رقم هاتف صحيح.',
   err_bad_password: 'كلمة المرور ٤ أحرف على الأقل.',
@@ -418,9 +423,12 @@ export function I18nProvider({ initial, children }: { initial: Lang; children: R
     };
     const errText: Ctx['errText'] = (e) => {
       const code = (e as { code?: string })?.code;
+      // On a hosted server the fix is the phone's internet, not Wi-Fi or a computer nearby.
+      const noLink = isHosted(api.getBase()) ? dict.err_network_hosted : dict.err_network;
+      if (code === 'network') return noLink;
       const key = ('err_' + code) as TKey;
       if (code && dict[key]) return dict[key];
-      return (e as { message?: string })?.message || dict.err_network;
+      return (e as { message?: string })?.message || noLink;
     };
     return {
       lang,

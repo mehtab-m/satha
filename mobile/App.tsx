@@ -21,6 +21,7 @@ import Welcome from './src/screens/Welcome';
 import AuthScreen from './src/screens/AuthScreen';
 import CitizenHome from './src/screens/CitizenHome';
 import DriverHome from './src/screens/DriverHome';
+import WakeBanner from './src/components/WakeBanner';
 import type { Lang, Role } from './src/types';
 
 function Splash() {
@@ -79,6 +80,7 @@ export default function App() {
           <View style={styles.stage}>
             <View style={styles.frame}>
               <Root />
+              <WakeBanner />
             </View>
           </View>
         </SessionProvider>

@@ -48,6 +48,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     (async () => {
       await api.loadBase();
+      api.warm();
       try {
         const saved = await AsyncStorage.getItem(TOKEN_KEY);
         if (saved) {

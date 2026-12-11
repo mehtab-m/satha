@@ -207,7 +207,9 @@ function newSession(user) {
   return token;
 }
 
-app.get('/api/health', (req, res) => res.json({ ok: true, name: 'satha', bots: BOTS_ENABLED, radiusKm: RADIUS_KM }));
+app.get('/api/health', (req, res) =>
+  res.json({ ok: true, name: 'satha', bots: BOTS_ENABLED, radiusKm: RADIUS_KM, storage: store.kind })
+);
 
 // Someone opening the server address in a browser gets an answer instead of a bare 404.
 app.get('/', (req, res) =>
@@ -587,13 +589,38 @@ io.on('connection', (socket) => {
 });
 
 // ---------------------------------------------------------------- start
-server.listen(PORT, '0.0.0.0', () => {
-  const ips = Object.values(os.networkInterfaces())
-    .flat()
-    .filter((n) => n && n.family === 'IPv4' && !n.internal)
-    .map((n) => n.address);
-  console.log(`\n  Satha (سطحة) backend running`);
-  console.log(`  Local:   http://localhost:${PORT}`);
-  ips.forEach((ip) => console.log(`  Network: http://${ip}:${PORT}   <- phones on the same Wi-Fi use this`));
-  console.log(`  System (demo) drivers: ${BOTS_ENABLED ? 'ON' : 'OFF'}  |  driver radius: ${RADIUS_KM} km\n`);
+function listen() {
+  server.listen(PORT, '0.0.0.0', () => {
+    const ips = Object.values(os.networkInterfaces())
+      .flat()
+      .filter((n) => n && n.family === 'IPv4' && !n.internal)
+      .map((n) => n.address);
+    console.log(`\n  Satha (سطحة) backend running`);
+    console.log(`  Local:   http://localhost:${PORT}`);
+    ips.forEach((ip) => console.log(`  Network: http://${ip}:${PORT}   <- phones on the same Wi-Fi use this`));
+    console.log(`  System (demo) drivers: ${BOTS_ENABLED ? 'ON' : 'OFF'}  |  driver radius: ${RADIUS_KM} km`);
+    console.log(
+      store.kind === 'postgres'
+        ? `  Data: Postgres database (DATABASE_URL)\n`
+        : `  Data: backend/data/db.json  (a hosted server loses this file on restart; set DATABASE_URL there)\n`
+    );
+  });
+}
+
+// Accounts and trips are loaded before the first request can arrive.
+store.init().then(listen, (e) => {
+  console.error('[store] could not load the data, not starting:', e.message);
+  process.exit(1);
 });
+
+// Hosts stop the server with SIGTERM on every deploy and when it goes idle: save first.
+let stopping = false;
+function stop() {
+  if (stopping) return;
+  stopping = true;
+  const hardStop = setTimeout(() => process.exit(0), 8000);
+  hardStop.unref();
+  store.close().finally(() => process.exit(0));
+}
+process.on('SIGTERM', stop);
+process.on('SIGINT', stop);

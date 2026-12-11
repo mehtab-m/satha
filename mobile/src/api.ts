@@ -27,6 +27,55 @@ export function detectServerUrl(): string {
 let baseUrl = detectServerUrl();
 let token: string | null = null;
 
+// A hosted server on a free plan goes to sleep when nobody uses it and needs about a minute to
+// wake up. After a quiet spell the next request waits for it instead of giving up after 15 s.
+const QUIET_MS = 10 * 60 * 1000;
+const WAKE_MS = 90 * 1000;
+let answered = { base: '', at: 0 }; // the last time a server answered us
+let waking: { base: string; done: Promise<boolean> } | null = null;
+let waiters = 0; // requests held back until the server is up
+const wakeListeners = new Set<(waiting: boolean) => void>();
+const tellWake = () => wakeListeners.forEach((fn) => fn(waiters > 0));
+
+export const isHosted = (base: string) => base.startsWith('https://');
+const mayBeAsleep = (base: string) =>
+  isHosted(base) && (answered.base !== base || Date.now() - answered.at > QUIET_MS);
+const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+// Asks the server who it is until it answers as itself. While a host is starting the service it
+// may answer with an error or a placeholder page, so only the real health reply counts.
+async function wakeLoop(base: string): Promise<boolean> {
+  const deadline = Date.now() + WAKE_MS;
+  while (Date.now() < deadline) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), deadline - Date.now());
+    try {
+      const res = await fetch(base + '/api/health', { signal: ctrl.signal });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data && data.ok === true) {
+        answered = { base, at: Date.now() };
+        return true;
+      }
+    } catch {
+      return false; // no connection at all: waiting will not help
+    } finally {
+      clearTimeout(timer);
+    }
+    await pause(3000);
+  }
+  return false;
+}
+
+function wake(base: string): Promise<boolean> {
+  if (waking && waking.base === base) return waking.done;
+  const mine = { base, done: wakeLoop(base) };
+  waking = mine;
+  mine.done.finally(() => {
+    if (waking === mine) waking = null;
+  });
+  return mine.done;
+}
+
 export class ApiError extends Error {
   code: string;
   status: number;
@@ -38,6 +87,18 @@ export class ApiError extends Error {
 }
 
 async function request<T>(method: string, path: string, body?: unknown, base = baseUrl): Promise<T> {
+  if (mayBeAsleep(base)) {
+    waiters++;
+    tellWake();
+    let up = false;
+    try {
+      up = await wake(base);
+    } finally {
+      waiters--;
+      tellWake();
+    }
+    if (!up) throw new ApiError('network', '', 0);
+  }
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 15000);
   try {
@@ -50,8 +111,13 @@ async function request<T>(method: string, path: string, body?: unknown, base = b
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: ctrl.signal,
     });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new ApiError(data.error || 'http_' + res.status, data.message || 'Request failed', res.status);
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      throw new ApiError(data?.error || 'http_' + res.status, data?.message || 'Request failed', res.status);
+    }
+    // Every answer of ours is JSON; anything else came from something in between, not the server.
+    if (data === null) throw new ApiError('network', '', 0);
+    answered = { base, at: Date.now() };
     return data as T;
   } catch (e) {
     if (e instanceof ApiError) throw e;
@@ -68,6 +134,17 @@ export const api = {
     token = t;
   },
   getBase: () => baseUrl,
+  // Starts waking a sleeping server early, so it is up by the time the user needs it.
+  warm() {
+    if (mayBeAsleep(baseUrl)) wake(baseUrl);
+  },
+  // Tells the listener whenever a request starts or stops waiting for the server to wake.
+  onWaking(fn: (waiting: boolean) => void) {
+    wakeListeners.add(fn);
+    return () => {
+      wakeListeners.delete(fn);
+    };
+  },
   async loadBase() {
     try {
       const saved = await AsyncStorage.getItem(URL_KEY);

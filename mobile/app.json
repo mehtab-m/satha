@@ -11,7 +11,8 @@
       "supportsTablet": true,
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "Satha uses your location to find tow trucks near you and to share your pickup point with the driver."
-      }
+      },
+      "bundleIdentifier": "com.satha.towtruck"
     },
     "android": {
       "adaptiveIcon": {
@@ -20,8 +21,13 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"],
-      "predictiveBackGestureEnabled": false
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "VIBRATE"
+      ],
+      "predictiveBackGestureEnabled": false,
+      "package": "com.satha.towtruck"
     },
     "web": {
       "favicon": "./assets/favicon.png"

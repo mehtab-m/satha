@@ -80,6 +80,7 @@ Backend, as environment variables:
 | `NEARBY_RADIUS_KM` | `25` | How far from the pickup a request is shown to drivers |
 | `BOTS` | on | `off` removes the system demo drivers |
 | `OSRM_URL` | public demo server | Routing server used for paths and travel times |
+| `DATABASE_URL` | not set | Postgres connection string. When set, accounts and trips are kept there instead of in the local file |
 
 App: set `EXPO_PUBLIC_API_URL` before `npx expo start` to pin the backend address instead of auto-detecting it.
 
@@ -89,11 +90,36 @@ The recommended fare is `90 + 4.5 × km`, rounded to 5, never under AED 100. The
 
 Accounts, sessions and trips are stored in `backend/data/db.json`. Passwords are stored hashed. Delete the file to start clean. Trips that were in progress when the server stops are cancelled on the next start.
 
+A hosted server usually wipes its own disk on every restart, so there the file would not last. Set `DATABASE_URL` to a Postgres database and the same data is kept in one table, `satha_store`, instead. `/api/health` reports which one is in use as `storage`.
+
+## Hosted server and APK
+
+To hand the app to people who are not on your Wi-Fi, the backend runs on a host and the app is built as an APK that points at it.
+
+Backend, on any Node host (the values below are for a Render web service):
+
+| Setting | Value |
+| --- | --- |
+| Root directory | `backend` |
+| Build command | `npm install` |
+| Start command | `npm start` |
+| Environment | `DATABASE_URL` = a Postgres connection string |
+
+The server listens on the `PORT` the host gives it. On a free plan the host puts the server to sleep when nobody uses it; the app waits for it to wake (about a minute) and says so on screen.
+
+APK, built in the cloud with EAS from the `mobile` folder:
+
+1. Put the server address in `mobile/eas.json`, under `build.preview.env.EXPO_PUBLIC_API_URL`.
+2. `npx eas-cli@latest login`
+3. `npx eas-cli@latest build -p android --profile preview`
+
+The build page gives a link to the `.apk` file. Anyone can install it on an Android phone.
+
 ## What this MVP leaves out
 
 - **Payment**: cash to the driver. No card or wallet.
 - **Notifications**: the app has to be open to receive requests and offers. No push.
 - **Background location**: the driver's position is shared while the app is on screen.
 - **Phone verification**: accounts are phone + password, with no SMS code.
-- **Scale**: one server process and a JSON file. Swap `backend/store.js` for a database before real traffic.
+- **Scale**: one server process that keeps everything in memory and saves it as one JSON document (a file, or one Postgres row). Swap `backend/store.js` for real tables before real traffic.
 - **Map services**: map tiles (OpenStreetMap), routing (OSRM demo server) and place search (Photon, Nominatim) are free public services meant for light use. For production, point them at a paid provider or your own servers: the tile URL is in `mobile/src/components/mapHtml.ts`, the rest in `backend/geo.js`.
